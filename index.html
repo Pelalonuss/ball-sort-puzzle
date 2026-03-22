@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ball Sort 3D</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(180deg, #1a2a6c, #11998e, #38ef7d);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0; left: 0;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .header {
+            padding: 40px 20px 20px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: all;
+        }
+
+        .level-text {
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            margin-left: 10px;
+        }
+
+        .btn-top {
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255,255,255,0.5);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .btn-top:active {
+            transform: scale(0.9);
+            background: rgba(255,255,255,0.4);
+        }
+
+        .top-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        /* --- Menü Overlay --- */
+        #menu-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(15px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            opacity: 1;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+            pointer-events: all;
+        }
+
+        #menu-overlay.hidden {
+            opacity: 0;
+            transform: scale(1.1);
+            pointer-events: none;
+        }
+
+        .menu-title {
+            color: white;
+            font-size: 42px;
+            margin-bottom: 30px;
+            text-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            text-align: center;
+        }
+
+        .level-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            max-height: 60vh;
+            overflow-y: auto;
+            padding: 20px;
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .level-grid::-webkit-scrollbar { display: none; }
+
+        .level-btn {
+            width: 65px;
+            height: 65px;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.2);
+            border: 2px solid rgba(255,255,255,0.5);
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .level-btn.unlocked {
+            background: linear-gradient(135deg, rgba(255,255,255,0.4), rgba(255,255,255,0.1));
+        }
+
+        .level-btn.unlocked:active {
+            transform: scale(0.85);
+        }
+
+        .level-btn.locked {
+            background: rgba(0,0,0,0.3);
+            border-color: rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.3);
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* --- In-Game Overlays --- */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.5s ease, visibility 0.5s;
+            z-index: 10;
+        }
+
+        .message-box {
+            background: white;
+            padding: 40px;
+            border-radius: 24px;
+            text-align: center;
+            transform: scale(0.8);
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            pointer-events: all;
+        }
+
+        .message-box h1 { margin: 0 0 10px 0; color: #11998e; font-size: 36px; }
+        .message-box p { margin: 0 0 30px 0; color: #666; font-size: 18px; }
+        
+        .btn-next {
+            background: linear-gradient(90deg, #11998e, #38ef7d);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 20px;
+            border-radius: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 10px 20px rgba(56, 239, 125, 0.4);
+            transition: transform 0.2s;
+        }
+        .btn-next:active { transform: scale(0.95); }
+
+        .btn-next.disabled {
+            opacity: 0.5;
+            pointer-events: none;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none;
+        }
+
+        #tutorial-text {
+            position: absolute;
+            bottom: 40px;
+            width: 100%;
+            text-align: center;
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 16px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            pointer-events: none;
+            transition: opacity 1s ease;
+            opacity: 0;
+            line-height: 1.5;
+        }
+
+    </style>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="game-container"></div>
+    
+    <div id="ui-layer">
+        <div class="header">
+            <button class="btn-top" onclick="showMenu()">☰ Menü</button>
+            <div class="top-controls">
+                <button class="btn-top" onclick="restartLevel()">🔄</button>
+            </div>
+        </div>
+        
+        <div style="position: absolute; top: 100px; width: 100%; text-align: center;">
+            <div class="level-text" id="level-display" style="margin:0;"></div>
+        </div>
+
+        <div id="tutorial-text">
+            <b>Tipp:</b> Du darfst Bälle nur auf die <b>gleiche Farbe</b><br>oder in ein <b>leeres Glas</b> legen!
+        </div>
+    </div>
+
+    <!-- Menü Overlay -->
+    <div id="menu-overlay">
+        <h1 class="menu-title">Level Auswahl</h1>
+        <div class="level-grid" id="level-grid">
+            <!-- Wird per JS befüllt -->
+        </div>
+    </div>
+
+    <div id="win-overlay" class="overlay">
+        <div class="message-box" id="win-box">
+            <h1>Perfekt! ✨</h1>
+            <p>Alle Bälle sind sortiert.</p>
+            <button class="btn-next" onclick="nextLevel()">Nächstes Level</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- Konstanten & Spieldaten ---
+        const BALL_COLORS = [
+            0xFF3B30, // Rot
+            0x4CD964, // Grün
+            0x007AFF, // Blau
+            0xFFCC00, // Gelb
+            0xAF52DE, // Lila
+            0xFF9500, // Orange
+            0x5AC8FA, // Hellblau
+            0xFF2D55  // Pink
+        ];
+        const TUBE_CAPACITY = 4;
+        const TUBE_HEIGHT = 4.2;
+        const BALL_RADIUS = 0.45;
+
+        // --- Globale Variablen ---
+        let scene, camera, renderer, controls;
+        let tubes = []; 
+        let currentLevel = 1;
+        let maxUnlockedLevel = 1; 
+        let isAnimating = false;
+        let isLevelWon = false; 
+        let isMenuOpen = true; 
+        let selectedTubeIndex = -1; 
+        let tweens = [];
+        let initialLevelState = [];
+
+        // UI Globals laden & binden
+        window.showMenu = () => {
+            if (isAnimating) return;
+            isMenuOpen = true;
+            document.getElementById('menu-overlay').classList.remove('hidden');
+            document.getElementById('level-display').style.opacity = '0';
+            document.getElementById('tutorial-text').style.opacity = '0';
+            
+            startMenuCameraSpin();
+        };
+
+        window.startSelectedLevel = (level) => {
+            isMenuOpen = false;
+            currentLevel = level;
+            document.getElementById('menu-overlay').classList.add('hidden');
+            document.getElementById('level-display').style.opacity = '1';
+            generateLevel(currentLevel);
+        };
+
+        window.nextLevel = () => {
+            hideWinScreen();
+            currentLevel++;
+            
+            if (currentLevel > maxUnlockedLevel) {
+                maxUnlockedLevel = currentLevel;
+                localStorage.setItem('ballSortProgress', maxUnlockedLevel);
+                buildMenuGrid(); 
+            }
+
+            generateLevel(currentLevel);
+        };
+
+        window.restartLevel = () => {
+            if (isAnimating || isMenuOpen) return;
+            generateLevel(currentLevel); 
+        };
+
+        function init() {
+            const savedProgress = localStorage.getItem('ballSortProgress');
+            if (savedProgress) {
+                maxUnlockedLevel = parseInt(savedProgress);
+            }
+
+            const container = document.getElementById('game-container');
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 5, 14);
+            camera.lookAt(0, 1.5, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.enablePan = false;
+            controls.minDistance = 8;
+            controls.maxDistance = 25;
+            controls.maxPolarAngle = Math.PI / 2.1; 
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(5, 10, 7);
+            scene.add(dirLight);
+
+            const backLight = new THREE.DirectionalLight(0xffffff, 0.3);
+            backLight.position.set(-5, -5, -7);
+            scene.add(backLight);
+
+            window.addEventListener('resize', onWindowResize);
+            setupInput();
+            
+            buildMenuGrid();
+            
+            generateLevel(1, true); 
+            window.showMenu();
+        }
+
+        function buildMenuGrid() {
+            const grid = document.getElementById('level-grid');
+            grid.innerHTML = '';
+            
+            const displayCount = Math.max(20, maxUnlockedLevel + 4);
+
+            for (let i = 1; i <= displayCount; i++) {
+                const btn = document.createElement('div');
+                btn.className = `level-btn ${i <= maxUnlockedLevel ? 'unlocked' : 'locked'}`;
+                
+                if (i <= maxUnlockedLevel) {
+                    btn.innerText = i;
+                    btn.onclick = () => window.startSelectedLevel(i);
+                } else {
+                    btn.innerText = '🔒';
+                }
+                grid.appendChild(btn);
+            }
+        }
+
+        function startMenuCameraSpin() {
+            tweens.push({
+                startTime: Date.now(),
+                duration: 9999999,
+                update: (p, elapsed) => {
+                    if(!isMenuOpen) return;
+                    const angle = elapsed * 0.0005;
+                    const radius = 20;
+                    camera.position.x = Math.sin(angle) * radius;
+                    camera.position.z = Math.cos(angle) * radius;
+                    camera.lookAt(0, 2, 0);
+                }
+            });
+        }
+
+        class Tube {
+            constructor(index, x, z) {
+                this.index = index;
+                this.balls = []; 
+                
+                const tubeGroup = new THREE.Group();
+                tubeGroup.position.set(x, 0, z);
+
+                const glassGeom = new THREE.CylinderGeometry(0.55, 0.55, TUBE_HEIGHT, 32, 1, true);
+                const glassMat = new THREE.MeshPhysicalMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.2,
+                    roughness: 0.1,
+                    metalness: 0.1,
+                    side: THREE.DoubleSide
+                });
+                const glass = new THREE.Mesh(glassGeom, glassMat);
+                glass.position.y = TUBE_HEIGHT / 2;
+                tubeGroup.add(glass);
+
+                const bottomGeom = new THREE.CylinderGeometry(0.55, 0.55, 0.2, 32);
+                const bottomMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, transparent: true, opacity: 0.5 });
+                const bottom = new THREE.Mesh(bottomGeom, bottomMat);
+                bottom.position.y = 0.1;
+                tubeGroup.add(bottom);
+
+                const hitGeom = new THREE.CylinderGeometry(1.0, 1.0, TUBE_HEIGHT + 1, 16);
+                const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+                this.hitMesh = new THREE.Mesh(hitGeom, hitMat);
+                this.hitMesh.position.y = TUBE_HEIGHT / 2;
+                this.hitMesh.userData.tubeIndex = index;
+                tubeGroup.add(this.hitMesh);
+
+                scene.add(tubeGroup);
+                this.group = tubeGroup;
+            }
+
+            addBall(colorHex) {
+                if (this.balls.length >= TUBE_CAPACITY) return null;
+
+                const ballGeom = new THREE.SphereGeometry(BALL_RADIUS, 32, 32);
+                const ballMat = new THREE.MeshStandardMaterial({ 
+                    color: colorHex,
+                    roughness: 0.2,
+                    metalness: 0.3
+                });
+                const ball = new THREE.Mesh(ballGeom, ballMat);
+                ball.userData.color = colorHex;
+
+                const yPos = 0.2 + BALL_RADIUS + (this.balls.length * (BALL_RADIUS * 2.1));
+                ball.position.set(0, yPos, 0);
+                
+                this.group.add(ball);
+                this.balls.push(ball);
+                return ball;
+            }
+
+            getTopBall() { return this.balls.length > 0 ? this.balls[this.balls.length - 1] : null; }
+            isFull() { return this.balls.length >= TUBE_CAPACITY; }
+            isEmpty() { return this.balls.length === 0; }
+            isComplete() {
+                if (this.isEmpty()) return true;
+                if (!this.isFull()) return false;
+                const firstColor = this.balls[0].userData.color;
+                return this.balls.every(b => b.userData.color === firstColor);
+            }
+        }
+
+        function setupInput() {
+            const raycaster = new THREE.Raycaster();
+            const mouse = new THREE.Vector2();
+            let pointerDownTime = 0;
+            let pointerDownPos = new THREE.Vector2();
+
+            window.addEventListener('pointerdown', (e) => {
+                pointerDownTime = Date.now();
+                pointerDownPos.set(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('pointerup', (e) => {
+                if (isAnimating || isLevelWon || isMenuOpen) return; 
+                if (document.getElementById('win-overlay').style.opacity === '1') return;
+
+                const timeDiff = Date.now() - pointerDownTime;
+                const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+                
+                if (timeDiff > 300 || dist > 10) return;
+
+                mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+                raycaster.setFromCamera(mouse, camera);
+                
+                const hitboxes = tubes.map(t => t.hitMesh);
+                const intersects = raycaster.intersectObjects(hitboxes);
+                
+                if (intersects.length > 0) {
+                    const clickedIndex = intersects[0].object.userData.tubeIndex;
+                    handleTubeClick(clickedIndex);
+                } else if (selectedTubeIndex !== -1) {
+                    deselectTube();
+                }
+            });
+        }
+
+        function handleTubeClick(index) {
+            const clickedTube = tubes[index];
+
+            if (selectedTubeIndex === -1) {
+                if (!clickedTube.isEmpty()) {
+                    selectTube(index);
+                } else {
+                    animateWiggle(clickedTube.group); 
+                }
+            } else if (selectedTubeIndex === index) {
+                deselectTube();
+            } else {
+                const sourceTube = tubes[selectedTubeIndex];
+                const topBall = sourceTube.getTopBall();
+                const targetTopBall = clickedTube.getTopBall();
+
+                const canMove = !clickedTube.isFull() && 
+                               (clickedTube.isEmpty() || targetTopBall.userData.color === topBall.userData.color);
+
+                if (canMove) {
+                    moveBall(selectedTubeIndex, index);
+                } else {
+                    animateWiggle(clickedTube.group);
+                    deselectTube();
+                }
+            }
+        }
+
+        function selectTube(index) {
+            selectedTubeIndex = index;
+            const topBall = tubes[index].getTopBall();
+            const startY = topBall.position.y;
+            const targetY = TUBE_HEIGHT + BALL_RADIUS + 0.2;
+            
+            tweens.push({
+                startTime: Date.now(),
+                duration: 150,
+                update: (p) => { topBall.position.y = startY + (targetY - startY) * p; }
+            });
+        }
+
+        function deselectTube() {
+            if (selectedTubeIndex === -1) return;
+            const tube = tubes[selectedTubeIndex];
+            const topBall = tube.getTopBall();
+            
+            selectedTubeIndex = -1;
+            
+            const currentY = topBall.position.y;
+            const targetY = 0.2 + BALL_RADIUS + ((tube.balls.length - 1) * (BALL_RADIUS * 2.1));
+            
+            tweens.push({
+                startTime: Date.now(),
+                duration: 150,
+                update: (p) => { topBall.position.y = currentY + (targetY - currentY) * p; }
+            });
+        }
+
+        function moveBall(fromIndex, toIndex) {
+            isAnimating = true;
+
+            const tutorial = document.getElementById('tutorial-text');
+            if (tutorial && tutorial.style.opacity !== '0') {
+                tutorial.style.opacity = '0';
+            }
+
+            const sourceTube = tubes[fromIndex];
+            const targetTube = tubes[toIndex];
+            const ball = sourceTube.balls.pop(); 
+            
+            const startWorldPos = new THREE.Vector3();
+            ball.getWorldPosition(startWorldPos);
+            
+            scene.add(ball);
+            ball.position.copy(startWorldPos);
+            selectedTubeIndex = -1;
+
+            const upY = TUBE_HEIGHT + BALL_RADIUS + 0.5;
+            const p1 = new THREE.Vector3(sourceTube.group.position.x, upY, sourceTube.group.position.z);
+            const p2 = new THREE.Vector3(targetTube.group.position.x, upY, targetTube.group.position.z);
+            
+            const finalLocalY = 0.2 + BALL_RADIUS + (targetTube.balls.length * (BALL_RADIUS * 2.1));
+            const p3 = new THREE.Vector3(targetTube.group.position.x, finalLocalY, targetTube.group.position.z);
+
+            tweens.push({
+                startTime: Date.now(),
+                duration: 400,
+                update: (p) => {
+                    const x = (1-p)*(1-p)*startWorldPos.x + 2*(1-p)*p*p2.x + p*p*p3.x;
+                    const y = (1-p)*(1-p)*startWorldPos.y + 2*(1-p)*p*(upY + 1) + p*p*p3.y;
+                    const z = (1-p)*(1-p)*startWorldPos.z + 2*(1-p)*p*p2.z + p*p*p3.z;
+                    ball.position.set(x, y, z);
+                },
+                onComplete: () => {
+                    scene.remove(ball);
+                    targetTube.group.add(ball);
+                    ball.position.set(0, finalLocalY, 0);
+                    targetTube.balls.push(ball);
+                    
+                    isAnimating = false;
+                    checkWinCondition();
+                }
+            });
+        }
+
+        function checkWinCondition() {
+            const isWon = tubes.every(t => t.isComplete());
+            
+            if (isWon && !isLevelWon) {
+                isLevelWon = true; 
+                
+                const nextBtn = document.querySelector('.btn-next');
+                nextBtn.classList.add('disabled'); 
+
+                setTimeout(() => {
+                    document.getElementById('win-overlay').style.opacity = '1';
+                    document.getElementById('win-overlay').style.visibility = 'visible';
+                    document.getElementById('win-overlay').style.pointerEvents = 'all';
+                    document.getElementById('win-box').style.transform = 'scale(1)';
+                    triggerConfetti(); 
+                    
+                    setTimeout(() => { nextBtn.classList.remove('disabled'); }, 1500);
+                }, 300);
+            }
+        }
+
+        function hideWinScreen() {
+            document.getElementById('win-overlay').style.opacity = '0';
+            document.getElementById('win-overlay').style.visibility = 'hidden';
+            document.getElementById('win-overlay').style.pointerEvents = 'none';
+            document.getElementById('win-box').style.transform = 'scale(0.8)';
+        }
+
+        function generateLevel(level, isBackgroundForMenu = false) {
+            if(!isBackgroundForMenu) {
+                document.getElementById('level-display').innerText = `Level ${level}`;
+                if(level === 1) {
+                    document.getElementById('tutorial-text').style.opacity = '1';
+                }
+            }
+
+            isAnimating = false;
+            isLevelWon = false;
+            selectedTubeIndex = -1;
+            tweens = [];
+
+            tubes.forEach(t => scene.remove(t.group));
+            tubes = [];
+
+            const numColors = Math.min(2 + Math.floor((level) / 2), BALL_COLORS.length);
+            const numTubes = numColors + 2; 
+
+            const rowSize = Math.ceil(numTubes / 2);
+            const spacingX = 1.8;
+            const spacingZ = 2.5;
+
+            let bestState = null;
+            let minSolved = 999;
+            
+            for (let attempt = 0; attempt < 10; attempt++) {
+                let virtualTubes = Array(numTubes).fill().map(() => []);
+                for (let i = 0; i < numColors; i++) {
+                    for (let j = 0; j < TUBE_CAPACITY; j++) {
+                        virtualTubes[i].push(BALL_COLORS[i]);
+                    }
+                }
+
+                const shuffleMoves = 40 + (level * 15);
+                let lastFrom = -1;
+                let lastTo = -1;
+
+                for (let i = 0; i < shuffleMoves; i++) {
+                    let validMoves = [];
+                    for (let from = 0; from < numTubes; from++) {
+                        if (virtualTubes[from].length === 0) continue;
+                        for (let to = 0; to < numTubes; to++) {
+                            if (from === to) continue;
+                            if (virtualTubes[to].length >= TUBE_CAPACITY) continue;
+                            if (from === lastTo && to === lastFrom) continue;
+                            validMoves.push({ from, to });
+                        }
+                    }
+
+                    if (validMoves.length > 0) {
+                        const move = validMoves[Math.floor(Math.random() * validMoves.length)];
+                        const ballColor = virtualTubes[move.from].pop();
+                        virtualTubes[move.to].push(ballColor);
+                        lastFrom = move.from;
+                        lastTo = move.to;
+                    }
+                }
+                
+                let solvedCount = 0;
+                for (let i = 0; i < numTubes; i++) {
+                    if (virtualTubes[i].length === TUBE_CAPACITY) {
+                        const firstColor = virtualTubes[i][0];
+                        if (virtualTubes[i].every(c => c === firstColor)) solvedCount++;
+                    }
+                }
+                
+                if (solvedCount < minSolved) {
+                    minSolved = solvedCount;
+                    bestState = JSON.parse(JSON.stringify(virtualTubes));
+                }
+                if (solvedCount === 0) break; 
+            }
+
+            initialLevelState = bestState;
+            buildTubesFromState(numTubes, bestState, rowSize, spacingX, spacingZ, !isBackgroundForMenu);
+        }
+
+        function buildTubesFromState(numTubes, virtualTubes, rowSize, spacingX, spacingZ, animateEntry) {
+            tubes.forEach(t => scene.remove(t.group));
+            tubes = [];
+
+            for (let i = 0; i < numTubes; i++) {
+                const isFrontRow = i >= rowSize;
+                const colIndex = isFrontRow ? i - rowSize : i;
+                const activeRowSize = isFrontRow ? (numTubes - rowSize) : rowSize;
+                
+                const offsetX = (colIndex - (activeRowSize - 1) / 2) * spacingX;
+                const offsetZ = isFrontRow ? spacingZ / 2 : -spacingZ / 2;
+
+                const tube = new Tube(i, offsetX, offsetZ);
+                
+                const stateBalls = virtualTubes[i] || initialLevelState[i];
+                stateBalls.forEach(colorHex => { tube.addBall(colorHex); });
+
+                if (animateEntry) {
+                    tube.group.position.y = 15; 
+                    tube.group.scale.setScalar(0.01);
+                    
+                    tweens.push({
+                        startTime: Date.now() + (i * 100), 
+                        duration: 800,
+                        update: (p) => {
+                            const n1 = 7.5625; const d1 = 2.75;
+                            let bounce = p;
+                            if (p < 1 / d1) { bounce = n1 * p * p; } 
+                            else if (p < 2 / d1) { bounce = n1 * (p -= 1.5 / d1) * p + 0.75; } 
+                            else if (p < 2.5 / d1) { bounce = n1 * (p -= 2.25 / d1) * p + 0.9375; } 
+                            else { bounce = n1 * (p -= 2.625 / d1) * p + 0.984375; }
+                            
+                            tube.group.position.y = 15 - (15 * bounce);
+                            tube.group.scale.setScalar(bounce);
+                        }
+                    });
+                }
+
+                tubes.push(tube);
+            }
+
+            const targetCamHeight = 5 + (numTubes > 6 ? 2 : 0);
+            const targetCamDist = 14 + (numTubes > 6 ? 3 : 0);
+            
+            if (animateEntry) {
+                const startPos = camera.position.clone();
+                tweens.push({
+                    startTime: Date.now(),
+                    duration: 1500,
+                    update: (p) => {
+                        const ease = 1 - Math.pow(1 - p, 3);
+                        camera.position.lerpVectors(startPos, new THREE.Vector3(0, targetCamHeight, targetCamDist), ease);
+                        camera.lookAt(0, 1.5, 0);
+                        if(controls) controls.target.set(0, 1.5, 0);
+                    }
+                });
+            } else {
+                camera.position.set(0, targetCamHeight, targetCamDist);
+                camera.lookAt(0, 1.5, 0);
+            }
+        }
+
+        function animateWiggle(group) {
+            const startRotZ = group.rotation.z;
+            tweens.push({
+                startTime: Date.now(),
+                duration: 300,
+                update: (p, elapsed) => {
+                    group.rotation.z = startRotZ + Math.sin(p * Math.PI * 5) * 0.1 * (1-p);
+                },
+                onComplete: () => { group.rotation.z = startRotZ; }
+            });
+        }
+
+        function triggerConfetti() {
+            const geom = new THREE.BufferGeometry();
+            const count = 100;
+            const positions = new Float32Array(count * 3);
+            const colors = new Float32Array(count * 3);
+            const velocities = [];
+            const colorObjects = BALL_COLORS.map(c => new THREE.Color(c));
+
+            for(let i=0; i<count; i++) {
+                positions[i*3] = (Math.random() - 0.5) * 10;
+                positions[i*3+1] = Math.random() * 5 + 5;
+                positions[i*3+2] = (Math.random() - 0.5) * 5;
+
+                const rc = colorObjects[Math.floor(Math.random() * colorObjects.length)];
+                colors[i*3] = rc.r; colors[i*3+1] = rc.g; colors[i*3+2] = rc.b;
+
+                velocities.push({
+                    x: (Math.random() - 0.5) * 0.1,
+                    y: Math.random() * 0.2 + 0.1,
+                    z: (Math.random() - 0.5) * 0.1
+                });
+            }
+
+            geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const mat = new THREE.PointsMaterial({ size: 0.3, vertexColors: true, transparent: true });
+            const points = new THREE.Points(geom, mat);
+            scene.add(points);
+
+            let frame = 0;
+            function animateConfetti() {
+                frame++;
+                const positions = points.geometry.attributes.position.array;
+                for(let i=0; i<count; i++) {
+                    positions[i*3] += velocities[i].x;
+                    positions[i*3+1] -= velocities[i].y; 
+                    positions[i*3+2] += velocities[i].z;
+                }
+                points.geometry.attributes.position.needsUpdate = true;
+                points.material.opacity = 1 - (frame/100);
+                
+                if (frame < 100) { requestAnimationFrame(animateConfetti); } 
+                else { scene.remove(points); }
+            }
+            animateConfetti();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (controls && !isMenuOpen) controls.update(); 
+
+            const now = Date.now();
+            for(let i = tweens.length - 1; i >= 0; i--) {
+                const t = tweens[i];
+                const elapsed = now - t.startTime;
+                if(elapsed < 0) continue; 
+
+                let progress = elapsed / t.duration;
+                
+                if (progress >= 1) {
+                    t.update(1, elapsed);
+                    if (t.onComplete) t.onComplete();
+                    tweens.splice(i, 1);
+                } else {
+                    t.update(progress, elapsed);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+        animate();
+    </script>
+</body>
+</html>
